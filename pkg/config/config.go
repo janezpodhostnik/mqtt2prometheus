@@ -242,11 +242,12 @@ func LoadConfig(configFile string, logger *zap.Logger) (Config, error) {
 		}
 	}
 
-	// If any metric forces monotonicy, we need a state directory.
-	forcesMonotonicy := false
+	// If any metric keeps state (monotonicy offsets or expression/label history),
+	// we need a state directory to persist that state across restarts.
+	needsStateDir := false
 	for _, m := range cfg.Metrics {
-		if m.ForceMonotonicy {
-			forcesMonotonicy = true
+		if m.ForceMonotonicy || m.Expression != "" || m.RawExpression != "" || len(m.DynamicLabels) > 0 {
+			needsStateDir = true
 		}
 
 		if m.StringValueMapping != nil && m.StringValueMapping.ErrorValue != nil {
@@ -260,9 +261,9 @@ func LoadConfig(configFile string, logger *zap.Logger) (Config, error) {
 			return Config{}, fmt.Errorf("metric %s/%s: expression and raw_expression are mutually exclusive", m.MQTTName, m.PrometheusName)
 		}
 	}
-	if forcesMonotonicy {
+	if needsStateDir {
 		if err := os.MkdirAll(cfg.Cache.StateDir, 0755); err != nil {
-			return Config{}, fmt.Errorf("failed to create directory %q: %w", cfg.Cache.StateDir, err)
+			return Config{}, fmt.Errorf("failed to create state directory %q: %w", cfg.Cache.StateDir, err)
 		}
 	}
 

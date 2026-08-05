@@ -11,6 +11,7 @@ import (
 	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/vm"
 	"github.com/janezpodhostnik/mqtt2prometheus/pkg/config"
+	"go.uber.org/zap"
 	"gopkg.in/yaml.v2"
 )
 
@@ -52,6 +53,7 @@ type Parser struct {
 	stateDir string
 	// Per-metric state
 	states map[string]*metricState
+	logger *zap.Logger
 }
 
 // Identifiers within the expression evaluation environment.
@@ -153,11 +155,16 @@ func NewParser(metrics []config.MetricConfig, separator, stateDir string) Parser
 		key := metrics[i].MQTTName
 		cfgs[key] = append(cfgs[key], &metrics[i])
 	}
+	logger := config.ProcessContext.Logger()
+	if logger == nil {
+		logger = zap.NewNop()
+	}
 	return Parser{
 		separator:     separator,
 		metricConfigs: cfgs,
 		stateDir:      strings.TrimRight(stateDir, "/"),
 		states:        make(map[string]*metricState),
+		logger:        logger,
 	}
 }
 
@@ -343,11 +350,15 @@ func (p *Parser) getMetricState(metricID string) (*metricState, error) {
 	}
 	// Write the state back to disc every minute.
 	if now().Sub(state.lastWritten) >= time.Minute {
-		if err = p.writeMetricState(metricID, state); err == nil {
-			state.lastWritten = now()
+		if err = p.writeMetricState(metricID, state); err != nil {
+			// A failed write only means the state will not survive a restart.
+			// The in-memory state is still valid, so log and continue.
+			p.logger.Warn("failed to persist metric state", zap.String("metricID", metricID), zap.Error(err))
 		}
+		// Throttle write attempts (and the accompanying warnings) to once per minute.
+		state.lastWritten = now()
 	}
-	return state, err
+	return state, nil
 }
 
 // enforceMonotonicy makes sure the given values never decrease from one call to the next.

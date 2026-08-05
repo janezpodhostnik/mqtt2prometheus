@@ -48,4 +48,4 @@ container:
 	docker build -t mqtt2prometheus:latest .
 
 test_release:
-	goreleaser release --snapshot --clean --skip=publish
+	goreleaser release --snapshot --clean

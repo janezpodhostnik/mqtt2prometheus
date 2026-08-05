@@ -1,7 +1,9 @@
 FROM alpine AS donor
 RUN apk add tzdata
 FROM scratch
-COPY mqtt2prometheus /mqtt2prometheus
+ARG TARGETPLATFORM
+# GoReleaser dockers_v2 places the binary per platform in the build context.
+COPY $TARGETPLATFORM/mqtt2prometheus /mqtt2prometheus
 # Copy CA Certificates
 COPY --from=donor /etc/ssl/certs /etc/ssl/certs
 # Copy Time Zone Data

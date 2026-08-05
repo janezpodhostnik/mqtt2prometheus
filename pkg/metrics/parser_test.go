@@ -125,6 +125,38 @@ func TestParser_parseMetric(t *testing.T) {
 			},
 		},
 		{
+			name: "object value with dynamic label accessing a nested field",
+			fields: fields{
+				map[string][]*config.MetricConfig{
+					"version_info": {
+						{
+							PrometheusName: "sensors_version_info",
+							ValueType:      "gauge",
+							ErrorValue:     &errorValue,
+							DynamicLabels: map[string]string{
+								"version": "raw_value.version",
+								"debug":   "raw_value.debug != nil ? raw_value.debug : ''",
+							},
+						},
+					},
+				},
+			},
+			args: args{
+				metricPath: "version_info",
+				deviceID:   "beetle_C650",
+				value:      map[string]any{"version": "v0.3.1"},
+			},
+			want: Metric{
+				Description: prometheus.NewDesc("sensors_version_info", "", []string{"sensor", "topic", "debug", "version"}, nil),
+				ValueType:   prometheus.GaugeValue,
+				Value:       errorValue,
+				IngestTime:  testNow(),
+				Topic:       "",
+				Labels:      map[string]string{"version": "v0.3.1", "debug": ""},
+				LabelsKeys:  []string{"debug", "version"},
+			},
+		},
+		{
 			name: "scaled string value",
 			fields: fields{
 				map[string][]*config.MetricConfig{

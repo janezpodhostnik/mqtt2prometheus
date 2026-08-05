@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io/ioutil"
 	"net/http"
 	"os"
 	"time"
@@ -17,9 +16,9 @@ import (
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/go-kit/kit/log"
 	kitzap "github.com/go-kit/kit/log/zap"
-	"github.com/hikhvar/mqtt2prometheus/pkg/config"
-	"github.com/hikhvar/mqtt2prometheus/pkg/metrics"
-	"github.com/hikhvar/mqtt2prometheus/pkg/mqttclient"
+	"github.com/janezpodhostnik/mqtt2prometheus/pkg/config"
+	"github.com/janezpodhostnik/mqtt2prometheus/pkg/metrics"
+	"github.com/janezpodhostnik/mqtt2prometheus/pkg/mqttclient"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/prometheus/exporter-toolkit/web"
@@ -95,7 +94,7 @@ func main() {
 		if mqtt_password == "" {
 			logger.Fatal("MQTT2PROM_MQTT_PASSWORD is required")
 		}
-		secret, err := ioutil.ReadFile(mqtt_password)
+		secret, err := os.ReadFile(mqtt_password)
 		if err != nil {
 			logger.Fatal("unable to read mqtt password from secret file", zap.Error(err))
 		}
@@ -252,7 +251,7 @@ func setupExtractor(cfg config.Config) (metrics.Extractor, error) {
 func newTLSConfig(cfg config.Config) (*tls.Config, error) {
 	certpool := x509.NewCertPool()
 	if cfg.MQTT.CACert != "" {
-		pemCerts, err := ioutil.ReadFile(cfg.MQTT.CACert)
+		pemCerts, err := os.ReadFile(cfg.MQTT.CACert)
 		if err != nil {
 			return nil, fmt.Errorf("failed to load ca_cert file: %w", err)
 		}

@@ -130,11 +130,12 @@ func toFloat64(i any) float64 {
 // defaultExprEnv returns the default environment for expression evaluation.
 func defaultExprEnv() map[string]any {
 	return map[string]any{
-		// Variables. Note: raw_value and last_raw_value are intentionally not
-		// declared here. Their dynamic type (string or float) cannot be expressed
-		// in the env, so they are left undefined and covered by
-		// expr.AllowUndefinedVariables() at compile time. They are always set in
-		// the env before the program runs.
+		// Variables
+		// raw_value and last_raw_value are intentionally omitted: they hold
+		// payloads of arbitrary shape and are declared as dynamic names via
+		// expr.AllowUndefinedVariables at compile time (see evalExpressionValue
+		// and evalExpressionLabel). They are always set in the env before the
+		// program runs.
 		env_value:       0.0,
 		env_last_value:  0.0,
 		env_last_result: 0.0,
@@ -391,6 +392,8 @@ func (p *Parser) evalExpressionValue(metricID, code string, raw_value any, value
 	}
 	if ms.program == nil {
 		ms.env = defaultExprEnv()
+		// AllowUndefinedVariables types the payload variables (raw_value,
+		// last_raw_value) as dynamic: their shape is only known at runtime.
 		ms.program, err = expr.Compile(code, expr.Env(ms.env), expr.AsFloat64(), expr.AllowUndefinedVariables())
 		if err != nil {
 			return value, fmt.Errorf("failed to compile expression %q: %w", code, err)
@@ -415,8 +418,10 @@ func (p *Parser) evalExpressionValue(metricID, code string, raw_value any, value
 	if err != nil {
 		return value, fmt.Errorf("failed to evaluate expression %q: %w", code, err)
 	}
-	// Type was statically checked above.
-	ret := result.(float64)
+	ret, ok := result.(float64)
+	if !ok {
+		return value, fmt.Errorf("expression %q returned %T (%v), expected float64", code, result, result)
+	}
 
 	// Update the dynamic state
 	ms.dynamic.LastExprResult = ret
@@ -436,6 +441,8 @@ func (p *Parser) evalExpressionLabel(metricID, label, code string, rawValue any,
 	}
 	if ms.program == nil {
 		ms.env = defaultExprEnv()
+		// AllowUndefinedVariables types the payload variables (raw_value,
+		// last_raw_value) as dynamic: their shape is only known at runtime.
 		ms.program, err = expr.Compile(code, expr.Env(ms.env), expr.AllowUndefinedVariables())
 		if err != nil {
 			return "", fmt.Errorf("failed to compile dynamic label expression %q: %w", code, err)

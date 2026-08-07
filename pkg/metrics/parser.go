@@ -134,7 +134,8 @@ func defaultExprEnv() map[string]any {
 		// raw_value and last_raw_value are intentionally omitted: they hold
 		// payloads of arbitrary shape and are declared as dynamic names via
 		// expr.AllowUndefinedVariables at compile time (see evalExpressionValue
-		// and evalExpressionLabel).
+		// and evalExpressionLabel). They are always set in the env before the
+		// program runs.
 		env_value:       0.0,
 		env_last_value:  0.0,
 		env_last_result: 0.0,
@@ -393,7 +394,7 @@ func (p *Parser) evalExpressionValue(metricID, code string, raw_value any, value
 		ms.env = defaultExprEnv()
 		// AllowUndefinedVariables types the payload variables (raw_value,
 		// last_raw_value) as dynamic: their shape is only known at runtime.
-		ms.program, err = expr.Compile(code, expr.Env(ms.env), expr.AllowUndefinedVariables(), expr.AsFloat64())
+		ms.program, err = expr.Compile(code, expr.Env(ms.env), expr.AsFloat64(), expr.AllowUndefinedVariables())
 		if err != nil {
 			return value, fmt.Errorf("failed to compile expression %q: %w", code, err)
 		}
